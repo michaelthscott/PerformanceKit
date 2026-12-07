@@ -289,14 +289,26 @@ public final class SpeechSynthesizer: SpeechSynthesizing {
     /// Stops the player off the main actor, after any stop of it still under way. Stopping a player
     /// waits for the audio thread, which runs at a lower priority than the main thread, so the main
     /// thread mustn't wait on it. Stopping ends the recitation's wait for its last buffer.
+    ///
+    /// The stop runs on a queue at the audio thread's own priority, rather than in a task, because
+    /// awaiting a task raises it to the priority of whatever awaits it, and a raised thread waiting on
+    /// the audio thread would be a priority inversion. Resuming a continuation raises nothing.
     private func stopPlayer(_ player: AVAudioPlayerNode, of voiceID: String) {
         let previous = stopping[voiceID]
         let node = SendablePlayer(player)
         stopping[voiceID] = Task {
             await previous?.value
-            await Task.detached(priority: .userInitiated) { node.node.stop() }.value
+            await withCheckedContinuation { continuation in
+                Self.stoppingQueue.async(qos: .default, flags: .enforceQoS) {
+                    node.node.stop()
+                    continuation.resume()
+                }
+            }
         }
     }
+
+    /// Where players are stopped, at the same priority as the audio thread they wait for.
+    private nonisolated static let stoppingQueue = DispatchQueue(label: "PerformanceKit.SpeechSynthesizer.stopping", qos: .default)
 
     /// Pauses any speech in progress at once.
     ///
