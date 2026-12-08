@@ -56,7 +56,7 @@ let package = Package(
         .testTarget(
             name: "PerformanceMusicTests",
             dependencies: ["PerformanceMusic", "PerformanceTestSupport"],
-            resources: [.copy("Resources/ConnaughtSquareScore.md")],
+            resources: [.copy("Resources/TestScore.md")],
             swiftSettings: swiftSettings
         ),
         .testTarget(

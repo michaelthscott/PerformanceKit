@@ -13,22 +13,44 @@ import PerformanceTestSupport
 
 struct ScoreTests {
 
-    /// The Ballad of Connaught Square's score reads, with music in each intermission, and a
-    /// recitation opening each line and later part, so the generic reader still reads it.
-    @Test func testConnaughtSquareScore() throws {
-        let url = try #require(Bundle.module.url(forResource: "ConnaughtSquareScore", withExtension: "md"))
-        let score = try Score(markdown: String(contentsOf: url, encoding: .utf8), notes: .standard)
-        #expect(score.title == "The Ballad of Connaught Square")
-        for path in [["Ballad", "Introduction"], ["Canto", "Intermission"], ["Stanza", "Intermission"]] {
-            let intermission = try #require(score[path]?.intermission)
-            #expect(!intermission.tracks.isEmpty)
-            #expect(intermission.seconds > 0)
-        }
+    /// A score file with every kind of item a score can have reads as written.
+    @Test func testReadMarkdownFixture() throws {
+        let url = try #require(Bundle.module.url(forResource: "TestScore", withExtension: "md"))
+        let slow = NoteSelection(tunes: NoteSelection.standard.tunes, tempo: 40)
+        let score = try Score(markdown: String(contentsOf: url, encoding: .utf8), notes: .standard, selections: ["Slow": slow])
+        let flute = Instrument(program: .flute)
+        let expected = Score(title: "Test Score", sections: [
+            ScoreSection(name: "Ballad", sections: [
+                ScoreSection(name: "Title", rest: 2.5),
+                ScoreSection(name: "Introduction", tracks: [
+                    Track(instruments: [.violin], notes: .standard, stretches: [Stretch(start: .seconds(2), end: .seconds(11))]),
+                    Track(instruments: [.cello], notes: .standard, stretches: [Stretch(start: .seconds(0), end: .seconds(13), volume: 0.5)]),
+                ], rest: 15),
+            ]),
+            ScoreSection(name: "Stanza", sections: [
+                ScoreSection(name: "First line", tracks: [
+                    Track(instruments: [.violin, .cello], notes: .standard, stretches: [Stretch(start: .seconds(0), end: .seconds(1))]),
+                    Track(instruments: [.viola], notes: .standard, stretches: [Stretch(start: .seconds(0), end: .seconds(1)),
+                                                                               Stretch(start: .seconds(1), end: .afterRecitation(seconds: 1), volume: 0.9)]),
+                ], recitationStart: 1),
+                ScoreSection(name: "Later line", tracks: [
+                    Track(instruments: [.violin], notes: .standard, stretches: [Stretch(start: .seconds(0), end: .seconds(3))]),
+                    Track(instruments: [flute], notes: slow, stretches: [Stretch(start: .seconds(1), end: .seconds(2), volume: 0),
+                                                                        Stretch(start: .seconds(3), end: .endOfRecitation),
+                                                                        Stretch(start: .afterRecitation(seconds: 0.5), end: .afterRecitation(seconds: 2))]),
+                ], recitationStart: 3, sections: [
+                    ScoreSection(name: "Later parts", tracks: [
+                        Track(instruments: [.viola], notes: .standard, stretches: [Stretch(start: .seconds(0), end: .endOfRecitation, volume: 0.9)], continues: true),
+                    ], recitationStart: 0.25),
+                ]),
+            ]),
+        ])
+        #expect(score == expected)
+        #expect(try score.intermission("Ballad", "Title") == Intermission(seconds: 2.5))
         #expect(try score.intermission("Ballad", "Introduction").seconds == 15)
-        #expect(try score.intermission("Ballad", "Title") == Intermission(seconds: 2))
-        #expect(try score.interlude("Stanza", "Later line").recitationStart == 3)
-        #expect(try score.interlude("Line", "Later parts").tracks.first?.continues == true)
-        #expect(score.instruments == [.violin, .viola, .cello])
+        #expect(try score.interlude("Stanza", "Later line", "Later parts").tracks.first?.continues == true)
+        #expect(score.noteSelections == [.standard, slow])
+        #expect(score.instruments == [.violin, .viola, .cello, flute])
     }
 
     /// An intermission lasts until its last stretch ends, or longer if it's given a length.
