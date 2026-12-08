@@ -16,6 +16,7 @@ public typealias NoteIntervalVectors = WeightedSet<NoteIntervalVector>
 ///
 /// The package has no tunes of its own: each app writes the tunes its music is composed from.
 public struct Tune: Sendable, Hashable {
+    /// A tune of random notes, at least one, at the default velocity.
     public static func randomTune(title: String, length: Int) -> Tune {
         let count = length > 0 ? length : 1
         var notes: [Note] = []
@@ -26,8 +27,10 @@ public struct Tune: Sendable, Hashable {
     }
 
 	public let title: String
+	/// The notes, in the order they're played.
 	public var notes: Cycle<Note>
 
+    /// A tune with the title and notes.
     public init(_ title: String, _ notes: Cycle<Note>) {
 		self.title = title
 		self.notes = notes

@@ -14,6 +14,7 @@ import Synchronization
 /// Advancing the clock wakes its sleepers in order of their deadlines, and lets each one carry on
 /// to its next sleep before time moves past it.
 public final class ManualClock: Clock, Sendable {
+    /// A moment on the clock, as the time since the clock was made.
     public struct Instant: InstantProtocol {
         /// The time since the clock was made.
         public var offset: Duration
@@ -45,8 +46,10 @@ public final class ManualClock: Clock, Sendable {
 
     private let state = Mutex(State())
 
+    /// A clock at zero, which stays there until it's advanced.
     public init() {}
 
+    /// The time the clock has been advanced to.
     public var now: Instant {
         state.withLock { $0.now }
     }

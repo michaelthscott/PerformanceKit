@@ -19,10 +19,12 @@ public enum NoteDuration: UInt32, Sendable {
     case crotchet = 1000000
     case quaver = 500000
 	
+	/// How long a note lasts at the standard tempo.
 	public var duration: Duration {
 		.seconds(Double(rawValue) / 1000000.00)
 	}
-    
+
+    /// How long a note lasts at the standard tempo, made from the raw value in microseconds.
     public var microseconds: Duration {
         .microseconds(rawValue)
     }
@@ -38,6 +40,7 @@ public enum NoteDuration: UInt32, Sendable {
 }
 
 extension NoteDuration: CaseIterable {
+    /// Any duration, chosen with the system's random number generator.
     public static var randomDuration: NoteDuration {
         Self.allCases.randomElement()!
     }

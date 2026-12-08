@@ -72,11 +72,15 @@ public struct Composer {
         }
     }
 
+    /// The tunes the patterns are taken from.
     public let tunes: [Tune]
+    /// The number of intervals or durations in each pattern.
     public let vectorWidth: UInt
     /// How fast the melodies are played, in crotchets a minute, which decides how many notes fill a duration.
     public let tempo: Double
+    /// The patterns of durations, one non-empty set for each set operation.
     public let durations: [NoteDurationVectors]
+    /// The patterns of intervals, one non-empty set for each set operation.
     public let intervals: [NoteIntervalVectors]
 
     /// Creates a composer that selects notes as the score notates.

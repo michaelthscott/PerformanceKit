@@ -9,10 +9,15 @@ import Foundation
 import AVFoundation
 import PerformanceUtilities
 
+/// A failure to set up or start a sound bank.
 public enum SoundBankError: Error {
+    /// The bundle has no SoundFont with the resource name and suffix.
     case failedToFindSoundBank
+    /// An instrument's preset couldn't be loaded from the SoundFont.
     case failedToLoadSoundBank
+    /// The audio nodes couldn't be connected: the mixer to the reverb and output, or a sampler to the mixer.
     case failedToConnectNodes
+    /// The audio engine couldn't be started.
     case failedToStartEngine
 }
 
@@ -26,6 +31,7 @@ public enum SoundBankError: Error {
 /// are serialised on the samplers rather than racing on them. Because the actor is `Sendable`,
 /// `shared` no longer needs to be `nonisolated(unsafe)`.
 public actor SoundBank {
+    /// A sound bank of the General MIDI SoundFont that comes with the package, timed against the continuous clock.
     public static let shared: SoundBank = {
         do {
             return try SoundBank()

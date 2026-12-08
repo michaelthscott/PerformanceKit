@@ -17,13 +17,13 @@ public protocol VoiceDescription: Equatable {
 
 extension AVSpeechSynthesisVoice: VoiceDescription {}
 
-/// The voices the ballad can be recited in, chosen from those installed.
+/// The voices a work can be recited in, chosen from those installed.
 ///
-/// The ballad is recited by the enhanced downloads of particular voices, which speak the marked-up
+/// The work is recited by the enhanced downloads of particular voices, which speak the marked-up
 /// recitation smoothly. The compact voices sound rough, and the Eloquence voices, such as Eddy,
 /// break the recitation into a phrase for every word. While any of the preferred voices isn't
 /// installed, the other voices in the language are offered in its place, the same voice's smaller
-/// downloads first, so that the ballad can still be recited.
+/// downloads first, so that the work can still be recited.
 public struct VoiceSelection<Voice: VoiceDescription> {
     /// The voices to recite in, one for each role in turn, by name.
     public let preferredNames: [String]
@@ -33,6 +33,8 @@ public struct VoiceSelection<Voice: VoiceDescription> {
     /// The names of the preferred voices that aren't installed in enhanced quality or better.
     public let missing: [String]
 
+    /// Chooses from the installed voices the preferred voices, and others in the language to stand
+    /// in for any that aren't installed in enhanced quality or better.
     public init(installed: [Voice], preferredNames: [String], language: String) {
         self.preferredNames = preferredNames
         let inLanguage = installed.filter { $0.language == language }

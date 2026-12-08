@@ -9,6 +9,7 @@
 public struct SeededRandomNumberGenerator: RandomNumberGenerator, Sendable {
     private var state: UInt64
 
+    /// A generator that gives the same numbers every time it's made with the seed.
     public init(seed: UInt64) {
         state = seed
     }

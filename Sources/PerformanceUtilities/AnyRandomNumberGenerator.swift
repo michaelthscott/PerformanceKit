@@ -10,6 +10,7 @@
 public struct AnyRandomNumberGenerator: RandomNumberGenerator {
     private var base: any RandomNumberGenerator
 
+    /// A generator that gives the base generator's numbers.
     public init(_ base: any RandomNumberGenerator) {
         self.base = base
     }

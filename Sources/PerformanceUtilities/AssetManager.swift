@@ -12,6 +12,7 @@ import AppKit
 import UIKit
 #endif
 
+/// A failure to read a data asset.
 public enum AssetError: Error, CustomStringConvertible {
     /// The bundle has no data asset with the given name.
     case missing(name: String)

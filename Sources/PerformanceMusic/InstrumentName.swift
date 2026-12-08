@@ -8,7 +8,9 @@
 import Foundation
 import PerformanceUtilities
 
-/// The names of the available instruments.
+/// The names of the available instruments: the 128 General MIDI programs.
+///
+/// The raw value is the program number, counting from 0, which picks the preset in the sound bank.
 public enum InstrumentName: UInt8, Sendable {
 	case acousticGrandPiano = 0
 	case brightAcousticPiano

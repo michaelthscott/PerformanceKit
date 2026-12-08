@@ -11,7 +11,13 @@ import SwiftUI
 /// The set finds elements by `==` and keeps them in order by `<`, neither of which looks at the weight.
 public typealias WeightedSetElement = Weighted & Comparable
 
+/// A set whose elements each carry a weight, such as how often they occur, from which an element
+/// can be chosen at random in proportion to its weight.
+///
+/// Adding an element that the set already holds adds to its weight rather than replacing it. The set
+/// operations follow `SetAlgebra`'s names, but combine weights, so the set doesn't conform to it.
 public struct WeightedSet<Element: WeightedSetElement>: RandomAccessCollection {
+    /// The elements, each with its weight, including any slots whose weight has fallen to zero.
     public private(set) var elements: [Element]
 	
 	/// The empty set.
@@ -182,10 +188,12 @@ extension WeightedSet: Hashable where Element: Hashable {
 // These follow SetAlgebra's names, but the set doesn't conform to it: adding weights breaks its laws,
 // so that, for example, x.union(x) doubles every weight rather than equalling x.
 extension WeightedSet {
+	/// Whether the set holds the element with a positive weight.
 	public func contains(_ element: Element) -> Bool {
         weight(of: element) > 0
     }
 
+	/// The elements of either set, the weights of any in both added together.
 	public func union(_ other: WeightedSet) -> WeightedSet {
         var union = WeightedSet(elements)
         for element in other.elements {
@@ -193,7 +201,8 @@ extension WeightedSet {
         }
         return union
     }
-    
+
+	/// The elements in both sets, with their weights in the two added together.
 	public func intersection(_ other: WeightedSet) -> WeightedSet {
         var intersection = WeightedSet()
         for element in other.elements {
@@ -204,7 +213,8 @@ extension WeightedSet {
         }
         return intersection
     }
-    
+
+    /// The elements in one set but not the other, each with its weight in the set that holds it.
     public func symmetricDifference(_ other: WeightedSet) -> WeightedSet {
         var symmetricDifference = WeightedSet()
         for element in elements {
@@ -254,22 +264,27 @@ extension WeightedSet {
         return previous.flatMap { $0.weight > 0 ? $0 : nil }
     }
     
+	/// Replaces the set with its union with the other set.
 	public mutating func formUnion(_ other: WeightedSet) {
 		elements = union(other).elements
     }
-    
+
+	/// Replaces the set with its intersection with the other set.
 	public mutating func formIntersection(_ other: WeightedSet) {
 		elements = intersection(other).elements
     }
 
+	/// Replaces the set with its symmetric difference with the other set.
 	public mutating func formSymmetricDifference(_ other: WeightedSet) {
 		elements = symmetricDifference(other).elements
     }
-    
+
+	/// Takes the other set's weights away from this set's, stopping at zero.
 	public mutating func subtract(_ other: WeightedSet) {
 		elements = subtracting(other).elements
     }
-    
+
+	/// The set with the other set's weights taken away, stopping at zero.
 	public func subtracting(_ other: WeightedSet) -> WeightedSet {
         var copy = self
         for element in other.elements {
@@ -279,7 +294,7 @@ extension WeightedSet {
         return copy
     }
     
-    // Returns a Boolean value that indicates whether the set has no members in common with the given set.
+    /// Whether the sets have no element in common with a positive weight in both.
 	public func isDisjoint(with other: WeightedSet) -> Bool {
         for element in weightedElements {
             if other.contains(element) {
@@ -328,10 +343,12 @@ extension WeightedSet: CustomStringConvertible {
 
 // MARK: - Element: SafeRawRepresentable
 extension WeightedSet where Element: SafeRawRepresentable {
+	/// The weight of the element with the raw value, or zero if the set doesn't hold it.
 	public func weight(of rawValue: Element.RawValue) -> Int {
 		weight(of: Element(rawValue: rawValue))
 	}
 
+	/// Whether the set holds the element with the raw value with a positive weight.
 	public func contains(rawValue: Element.RawValue) -> Bool {
 		contains(Element(rawValue: rawValue))
 	}

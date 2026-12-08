@@ -11,10 +11,10 @@ import SwiftUI
 /// Apps can't download voices themselves, so the listener has to, in the system's settings.
 public struct VoiceDownloadNotice: View {
     @Environment(Speakers.self) var speakers
-    /// What's recited, as the notice names it, such as "The ballad".
+    /// What's recited, as the notice names it, such as "The poem".
     let work: String
 
-    /// A notice that names what's recited, such as "The ballad".
+    /// A notice that names what's recited, such as "The poem".
     public init(work: String) {
         self.work = work
     }

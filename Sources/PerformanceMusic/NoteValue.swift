@@ -8,6 +8,9 @@
 import PerformanceUtilities
 
 /// Note values in standard musical terminology, covering every MIDI note.
+///
+/// The raw value is the MIDI note number. Middle C, MIDI 60, is ``c3``, so the notes run from
+/// ``cMinus2`` at 0 to ``g8`` at 127.
 public enum NoteValue: UInt8, Sendable {
     // Named as the app names them, with middle C, MIDI 60, as C3, so MIDI 0 is C-2 and 127 is G8.
     case cMinus2 = 0
@@ -144,6 +147,7 @@ public enum NoteValue: UInt8, Sendable {
 extension NoteValue: Codable {}
 
 extension NoteValue: CaseIterable {
+    /// Any MIDI note, chosen with the system's random number generator.
     public static var randomValue: NoteValue {
         Self.allCases.randomElement()!
     }

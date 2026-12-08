@@ -16,15 +16,19 @@ import PerformanceUtilities
 /// the performance holds the speech as it would real speech, and stopping it cancels the sleep.
 @MainActor
 public final class RecordingSpeech: SpeechSynthesizing {
+    /// A part the synthesizer was asked to recite, and how.
     public struct Recitation: Equatable {
         /// The words recited, as the part's string.
         public let string: String
         /// The part as it was to be recited.
         public let declamation: Declamation
+        /// The identifier of the voice it was recited in.
         public let voice: String
         /// What the voice's rate was multiplied by.
         public let pace: Float
+        /// Where the voice stood in stereo, from -1 on the left to 1 on the right.
         public let pan: Float
+        /// How loud the voice was played, from 0 to 1.
         public let volume: Float
         /// When the recitation started, on the clock.
         public let start: ManualClock.Instant
@@ -34,11 +38,14 @@ public final class RecordingSpeech: SpeechSynthesizing {
     public let length: Duration
     private let clock: ManualClock
     private let gate: PauseGate
+    /// Every part the synthesizer was asked to recite, in order.
     public private(set) var recitations: [Recitation] = []
     /// The identifiers of the voices warmed up, for each warm-up.
     public private(set) var warmUps: [[String]] = []
+    /// How many times the synthesizer was asked to stop.
     public private(set) var stopCount = 0
 
+    /// A stand-in that times each part against the clock, waiting at the gate while it's paused.
     public init(clock: ManualClock, gate: PauseGate, length: Duration = .seconds(2)) {
         self.clock = clock
         self.gate = gate

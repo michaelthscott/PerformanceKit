@@ -8,7 +8,9 @@
 import Foundation
 import PerformanceUtilities
 
-/// Note velocities in in standard musical terminology.
+/// Note velocities in standard musical terminology, from ``pppp`` to ``ffff``.
+///
+/// The raw value is the MIDI velocity, spread evenly from 10 to 127.
 public enum NoteVelocity: UInt8, CaseIterable, Sendable {
     case pppp = 10
     case ppp = 23
@@ -61,6 +63,9 @@ extension NoteVelocity {
         return gaussianRandom(using: &generator)
     }
 
+    /// Selects any velocity, each equally likely.
+    /// - Parameter generator: The random number generator to use.
+    /// - Returns: The velocity.
     public static func random<T: RandomNumberGenerator>(using generator: inout T) -> NoteVelocity {
         guard let random = allCases.randomElement(using: &generator) else {
             return .mp
@@ -68,6 +73,8 @@ extension NoteVelocity {
         return random
     }
 
+    /// Selects any velocity, each equally likely, using the system's random number generator.
+    /// - Returns: The velocity.
     public static func random() -> NoteVelocity {
         var rng = SystemRandomNumberGenerator()
         return NoteVelocity.random(using: &rng)

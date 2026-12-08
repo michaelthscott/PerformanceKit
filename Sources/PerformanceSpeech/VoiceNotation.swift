@@ -8,9 +8,10 @@
 /// The roles that recite a work, taking turns one part each, starting with the first. The
 /// roles are numbered from zero.
 public struct VoiceNotation: Sendable, Equatable {
+    /// The names of the roles, in the order they take their turns.
     public var roles: [String]
 
-
+    /// The roles, in the order they take their turns.
     public init(roles: [String]) {
         self.roles = roles
     }
@@ -22,6 +23,7 @@ public struct VoiceTurns {
     /// The number of parts that have taken a turn.
     private var turns = 0
 
+    /// Turns for the notation's roles, starting with the first.
     public init(notation: VoiceNotation) {
         self.notation = notation
     }

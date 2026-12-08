@@ -11,9 +11,11 @@ import PerformanceUtilities
 /// An instrument playing through a cue: its melody, and the stretches of time it plays at each volume.
 /// Events are `Sendable`, so they can be played off the main actor.
 public struct Event: Sendable {
+    /// The instrument that plays the melody.
     public let instrument: Instrument
     /// The melody, played unbroken through every stretch. It repeats if the stretches last longer than it.
     public let notes: Cycle<Note>
+    /// The stretches of time the instrument plays for, and how loud, in the order they're played.
     public let stretches: [Stretch]
     /// How fast the melody is played, in crotchets a minute.
     public let tempo: Double

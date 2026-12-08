@@ -7,17 +7,24 @@
 
 import PerformanceUtilities
 
-/// A music note.
+/// A music note: a pitch, how loudly it starts, and how long it lasts.
+///
+/// Notes are ordered by pitch alone, so the lowest and highest notes of a tune can be found whatever
+/// their durations.
 public struct Note: Sendable {
+    /// A note of any pitch and duration, at the default velocity.
     public static func randomNote() -> Note {
         Note(value: NoteValue.randomValue, duration: NoteDuration.randomDuration)
     }
 
+    /// The pitch.
     public let value: NoteValue
     /// The velocity the note starts with. There's no release velocity, as the sampler doesn't take one when a note stops.
     public let on: NoteVelocity
+    /// How long the note lasts, at the standard tempo.
     public let duration: NoteDuration
 
+    /// A note of the pitch, starting at the velocity and lasting the duration.
     public init(value: NoteValue, on: NoteVelocity = .mp, duration: NoteDuration) {
         self.value = value
         self.on = on

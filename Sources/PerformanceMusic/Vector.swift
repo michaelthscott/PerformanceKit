@@ -8,10 +8,17 @@
 import Foundation
 import PerformanceUtilities
 
+/// A pattern of consecutive intervals or durations taken from a tune, weighted by how often it occurs.
+///
+/// A vector's identity is its elements alone, so a `WeightedSet` of vectors finds a pattern whatever
+/// its weight, and adds up the weights of the times it occurs.
 public struct Vector<Element: Codable & Equatable & Comparable & Hashable>: Weighted {
+	/// The pattern, in the order it occurs.
 	public let elements: [Element]
+	/// How often the pattern occurs, which makes it more likely to be chosen.
 	public var weight: Int
-	
+
+	/// A pattern of the elements, with the weight.
 	public init(_ elements: [Element], weight: Int = 0) {
 		self.elements = elements
 		self.weight = weight

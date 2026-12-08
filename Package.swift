@@ -2,8 +2,7 @@
 
 import PackageDescription
 
-/// The settings every target is built with, matching The Ballad of Connaught Square: nonisolated
-/// by default, with approachable concurrency.
+/// The settings every target is built with: nonisolated by default, with approachable concurrency.
 let swiftSettings: [SwiftSetting] = [
     .defaultIsolation(nil),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),

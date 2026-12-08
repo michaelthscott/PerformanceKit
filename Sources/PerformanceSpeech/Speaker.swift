@@ -8,13 +8,20 @@
 import Foundation
 import AVFoundation
 
+/// A voice that can recite a role.
+///
+/// Speakers are identified by their voice's identifier, so the same voice in two qualities is two
+/// speakers, though they share a name.
 public struct Speaker {
+    /// The installed voice.
     public let voice: AVSpeechSynthesisVoice
 
+    /// A speaker in the voice.
     public init(voice: AVSpeechSynthesisVoice) {
         self.voice = voice
     }
 
+    /// The voice's name, such as "Daniel (Enhanced)".
     public var name: String {
         voice.name
     }

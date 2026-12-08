@@ -7,11 +7,16 @@
 
 import PerformanceUtilities
 
+/// The move in pitch from one note to the next, in semitones.
 public enum NoteInterval: Sendable {
+   /// The pitch rises by the number of semitones.
    case rising(by: Int)
+   /// The pitch falls by the number of semitones.
    case falling(by: Int)
+   /// The pitch stays the same.
    case level
 
+   /// The interval from the first note's pitch to the second's.
    public init(from: Note, to: Note) {
         let difference = Int(to.value.rawValue) - Int(from.value.rawValue)
         switch difference {
