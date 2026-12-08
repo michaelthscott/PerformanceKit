@@ -27,7 +27,7 @@ public struct ScoreError: Error, CustomStringConvertible, Equatable {
 extension Score {
     /// Reads a score written in Markdown, its sections named by headings:
     ///
-    ///     # The Ballad of Connaught Square
+    ///     # The Ballad of ABC
     ///
     ///     ## Stanza
     ///
