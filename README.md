@@ -4,9 +4,6 @@ The engine behind performances of words with music composed live: a recitation i
 voices, accompanied by instruments on a General MIDI SoundFont, each playing melodies composed from
 the patterns of some tunes.
 
-It was taken out of [The Ballad of Connaught Square](https://github.com/michaelthscott/The-Ballad-of-Connaught-Square-Player)
-and is first used by Teddy's Diary.
-
 ## Products
 
 | Product | Contents |
