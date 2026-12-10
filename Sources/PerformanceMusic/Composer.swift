@@ -7,105 +7,47 @@
 
 import PerformanceUtilities
 
-/// A composer composes melodies from the patterns in its tunes.
+/// A composer composes melodies from note patterns.
 public struct Composer {
     /// The ways the tunes' patterns can be combined.
-    public enum SetOperation: String, CaseIterable, Sendable {
+    public enum SetOperation: String, CaseIterable, Sendable, Codable, CodingKeyRepresentable {
         case union
         case intersection
         case symmetricDifference
     }
-    
-    // TODO: We could treat vector width as a ceiling and reduce it until all the following functions return non-empty sets.
-    // When we have more than two tunes, unions are accumulative. Symmetric differences are gradually accumulative, but can also be reductive. Intersections are gradually reductive.
-    // What we currently do is to discard empty sets, these are more likely to occur with wider vectors because of the increasing difference between the elements.
-    
-    /// The non-empty sets made by combining the tunes in each of the operations, in the order of `SetOperation.allCases`.
-    public static func nonEmptyDurationSets(from tunes: [Tune], with vectorWidth: UInt, using operations: [SetOperation] = SetOperation.allCases) -> [NoteDurationVectors] {
-        var array: [NoteDurationVectors] = []
-        for operation in SetOperation.allCases where operations.contains(operation) {
-            let set = durations(from: tunes, using: operation, with: vectorWidth)
-            if !set.isEmpty {
-                array.append(set)
-            }
-        }
-        return array
-    }
-    
-    /// The non-empty sets made by combining the tunes in each of the operations, in the order of `SetOperation.allCases`.
-    public static func nonEmptyIntervalSets(from tunes: [Tune], with vectorWidth: UInt, using operations: [SetOperation] = SetOperation.allCases) -> [NoteIntervalVectors] {
-        var array: [NoteIntervalVectors] = []
-        for operation in SetOperation.allCases where operations.contains(operation) {
-            let set = intervals(from: tunes, using: operation, with: vectorWidth)
-            if !set.isEmpty {
-                array.append(set)
-            }
-        }
-        return array
-    }
-    
-    public static func durations(from tunes: [Tune], using operation: SetOperation, with vectorWidth: UInt) -> NoteDurationVectors {
-        guard let first = tunes.first else { return [] }
-        return tunes.dropFirst().reduce(into: first.noteDurationVectors(width: vectorWidth)) { set, tune in
-            switch operation {
-            case .union:
-                set.formUnion(tune.noteDurationVectors(width: vectorWidth))
-            case .intersection:
-                set.formIntersection(tune.noteDurationVectors(width: vectorWidth))
-            case .symmetricDifference:
-                set.formSymmetricDifference(tune.noteDurationVectors(width: vectorWidth))
-            }
-        }
-    }
-    
-    public static func intervals(from tunes: [Tune], using operation: SetOperation, with vectorWidth: UInt) -> NoteIntervalVectors {
-        guard let first = tunes.first else { return [] }
-        return tunes.dropFirst().reduce(into: first.noteIntervalVectors(width: vectorWidth)) { set, tune in
-            switch operation {
-            case .union:
-                set.formUnion(tune.noteIntervalVectors(width: vectorWidth))
-            case .intersection:
-                set.formIntersection(tune.noteIntervalVectors(width: vectorWidth))
-            case .symmetricDifference:
-                set.formSymmetricDifference(tune.noteIntervalVectors(width: vectorWidth))
-            }
-        }
-    }
 
-    /// The tunes the patterns are taken from.
-    public let tunes: [Tune]
-    /// The number of intervals or durations in each pattern.
-    public let vectorWidth: UInt
+    /// The patterns the melodies are composed from.
+    public let patterns: NotePatterns
     /// How fast the melodies are played, in crotchets a minute, which decides how many notes fill a duration.
     public let tempo: Double
-    /// The patterns of durations, one non-empty set for each set operation.
+    /// The patterns of durations, one non-empty set for each set operation used, in the order of `SetOperation.allCases`.
     public let durations: [NoteDurationVectors]
-    /// The patterns of intervals, one non-empty set for each set operation.
+    /// The patterns of intervals, one non-empty set for each set operation used, in the order of `SetOperation.allCases`.
     public let intervals: [NoteIntervalVectors]
+
+    /// The number of intervals or durations in each pattern.
+    public var vectorWidth: UInt {
+        patterns.vectorWidth
+    }
 
     /// Creates a composer that selects notes as the score notates.
     public init(selection: NoteSelection) {
-        self.init(tunes: selection.tunes, vectorWidth: selection.vectorWidth, operations: selection.operations, tempo: selection.tempo)
+        self.init(patterns: selection.patterns, operations: selection.operations, tempo: selection.tempo)
     }
-    
-    public init(tunes: [Tune], vectorWidth: UInt, operations: [SetOperation] = SetOperation.allCases, tempo: Double = NoteDuration.standardTempo) {
-        self.tunes = tunes
-        self.vectorWidth = vectorWidth
+
+    /// Creates a composer that composes from the sets the operations made.
+    public init(patterns: NotePatterns, operations: [SetOperation] = SetOperation.allCases, tempo: Double = NoteDuration.standardTempo) {
+        self.patterns = patterns
         self.tempo = tempo
-        durations = Self.nonEmptyDurationSets(from: tunes, with: vectorWidth, using: operations)
-        intervals = Self.nonEmptyIntervalSets(from: tunes, with: vectorWidth, using: operations)
+        let used = SetOperation.allCases.filter(operations.contains)
+        durations = used.compactMap { patterns.durations[$0] }.filter { !$0.isEmpty }
+        intervals = used.compactMap { patterns.intervals[$0] }.filter { !$0.isEmpty }
         // A score can ask for a combination with nothing in it, so say so now rather than when a note is first composed.
-        precondition(!durations.isEmpty && !intervals.isEmpty, "No note patterns from \(tunes.map(\.title)) \(vectorWidth) wide using \(operations)")
-        // These are fixed by the tunes, so work them out once rather than for every note composed.
-        initialNotes = Self.initialNotes(from: tunes)
-        guard let ceiling = tunes.map(\.highestNote).max() else {
-            fatalError("Failed to find highest note")
-        }
-        guard let floor = tunes.map(\.lowestNote).min() else {
-            fatalError("Failed to find lowest note")
-        }
-        ceilingNote = ceiling
-        floorNote = floor
+        precondition(!durations.isEmpty && !intervals.isEmpty, "No note patterns \(patterns.vectorWidth) wide using \(operations)")
+        // The durations of these notes are never played: an assignment opens with a duration from the patterns.
+        initialNotes = Cycle(elements: patterns.pitches.map { Note(value: $0, duration: .crotchet) })
+        floorNote = Note(value: patterns.lowestPitch, duration: .crotchet)
+        ceilingNote = Note(value: patterns.highestPitch, duration: .crotchet)
     }
     
     // TODO: An alternative approach might be to cycle through the durations and intervals and their vectors rather than randomly choosing them.
@@ -134,7 +76,7 @@ public struct Composer {
         return intervalVector
     }
 
-	/// The notes the assignments start from, one for each pitch in the tunes, from the most to the least frequent.
+	/// The notes the assignments start from, one for each of the patterns' pitches, from the most to the least frequent.
 	public let initialNotes: Cycle<Note>
 
 	/// Each instrument's own copy of the initial notes, started at a random position the first time the instrument is composed for.
@@ -143,17 +85,10 @@ public struct Composer {
 	/// and the instruments don't move through the pitches in step.
 	private(set) var instrumentInitialNotes: [String: Cycle<Note>] = [:]
 
-	/// One note for each pitch in the tunes, the first played at that pitch, from the most to the least frequent pitch across all the tunes.
-	public static func initialNotes(from tunes: [Tune]) -> Cycle<Note> {
-		let notes = tunes.flatMap(\.notes.elements)
-		let values = Cycle<NoteValue>(elements: notes.map(\.value)).elementsByFrequency
-		return Cycle(elements: values.compactMap { value in notes.first { $0.value == value } })
-	}
-
-	/// The highest note across all the tunes.
+	/// The highest of the patterns' pitches.
 	public let ceilingNote: Note
 
-	/// The lowest note across all the tunes, so that the range spans every tune as the ceiling does.
+	/// The lowest of the patterns' pitches, so that the range spans every tune as the ceiling does.
 	public let floorNote: Note
 
     /// Composes an assignment for the specified instrument and duration.

@@ -16,7 +16,7 @@ struct ScoreTests {
     /// A score file with every kind of item a score can have reads as written.
     @Test func testReadMarkdownFixture() throws {
         let url = try #require(Bundle.module.url(forResource: "TestScore", withExtension: "md"))
-        let slow = NoteSelection(tunes: NoteSelection.standard.tunes, tempo: 40)
+        let slow = NoteSelection(patterns: NoteSelection.standard.patterns, tempo: 40)
         let score = try Score(markdown: String(contentsOf: url, encoding: .utf8), notes: .standard, selections: ["Slow": slow])
         let flute = Instrument(program: .flute)
         let expected = Score(title: "Test Score", sections: [
@@ -98,7 +98,7 @@ struct ScoreTests {
 
     /// A score with the standard selection in one section and another in a section under it.
     private var nestedScore: Score {
-        let intersection = NoteSelection(tunes: NoteSelection.standard.tunes, operations: [.intersection])
+        let intersection = NoteSelection(patterns: NoteSelection.standard.patterns, operations: [.intersection])
         let stretch = Stretch(start: .seconds(0), end: .seconds(1))
         return Score(title: "Nested", sections: [
             ScoreSection(name: "Outer", tracks: [Track(instruments: [.violin, .viola], notes: .standard, stretches: [stretch])], sections: [
@@ -109,7 +109,7 @@ struct ScoreTests {
 
     /// Every selection and instrument of every section is found, however deep.
     @Test func testNoteSelectionsAndInstruments() {
-        let intersection = NoteSelection(tunes: NoteSelection.standard.tunes, operations: [.intersection])
+        let intersection = NoteSelection(patterns: NoteSelection.standard.patterns, operations: [.intersection])
         #expect(nestedScore.noteSelections == [.standard, intersection])
         #expect(nestedScore.instruments == [.violin, .viola, .cello])
     }
@@ -253,7 +253,7 @@ struct ScoreTests {
 
     /// A `Notes` item selects the notes of the tracks after it in its section, and no further.
     @Test func testReadMarkdownNotes() throws {
-        let slow = NoteSelection(tunes: NoteSelection.standard.tunes, tempo: 40)
+        let slow = NoteSelection(patterns: NoteSelection.standard.patterns, tempo: 40)
         let score = try Score(markdown: markdown(laterPart: ["- Violin: 0s–1s", "- Notes: Slow", "- Viola: 0s–1s", "- Recite: 0s"]),
                               notes: .standard, selections: ["Slow": slow])
         #expect(try score.interlude("Line", "Later parts").tracks.map(\.notes) == [.standard, slow])

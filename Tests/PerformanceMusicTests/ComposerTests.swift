@@ -14,7 +14,7 @@ struct ComposerTests {
 	var composer: Composer
     
     init() async throws {
-        composer = Composer(selection: .standard) //(tunes: [Tune.randomTune(title: "A", length: 5), Tune.randomTune(title: "B", length: 5), Tune.randomTune(title: "C", length: 5)], vectorWidth: 2)
+        composer = Composer(selection: .standard)
     }
     
     @Test func testInitialNotes() async throws {
@@ -23,12 +23,9 @@ struct ComposerTests {
         #expect(Set(notes.map(\.value)).count == notes.count)
     }
 
-    /// The initial notes run from the most to the least frequent pitch across all the tunes.
-    @Test func testInitialNotesRunFromMostToLeastFrequent() {
-        let values = composer.tunes.flatMap { $0.notes.elements.map(\.value) }
-        let counts = composer.initialNotes.elements.map { note in values.filter { $0 == note.value }.count }
-        #expect(counts == counts.sorted(by: >))
-        #expect(Set(composer.initialNotes.elements.map(\.value)) == Set(values))
+    /// The initial notes are the patterns' pitches, in the same order, from the most to the least frequent.
+    @Test func testInitialNotesAreThePitches() {
+        #expect(composer.initialNotes.elements.map(\.value) == NotePatterns.test.pitches)
     }
 
     /// Each of an instrument's assignments opens on the next initial note in its own copy, starting again after the least frequent,
@@ -77,10 +74,12 @@ struct ComposerTests {
         #expect(assignment.notes.elements == repeated.notes.elements)
     }
 
-    @Test func testRangeSpansAllTunes() {
-        let low = Tune("Low", [Note(value: .d2, duration: .crotchet), Note(value: .g2, duration: .crotchet), Note(value: .g2, duration: .crotchet)])
-        let high = Tune("High", [Note(value: .g2, duration: .crotchet), Note(value: .b3, duration: .crotchet), Note(value: .g2, duration: .crotchet)])
-        let composer = Composer(tunes: [low, high], vectorWidth: 1)
+    @Test func testRangeSpansAllPitches() {
+        let patterns = NotePatterns(vectorWidth: 1,
+                                    pitches: [.g2, .d2, .b3],
+                                    durations: [.union: [Vector([.crotchet], weight: 1)]],
+                                    intervals: [.union: [Vector([.level], weight: 1)]])
+        let composer = Composer(patterns: patterns)
         #expect(composer.floorNote.value == .d2)
         #expect(composer.ceilingNote.value == .b3)
     }
@@ -98,7 +97,7 @@ struct ComposerTests {
         let counts = composer.intervals.reduce(into: []) { partialResult, set in
             partialResult.append(set.count)
         }
-        #expect(counts == [52, 8, 44])
+        #expect(counts == [48, 8, 40])
     }
 
     /// Describes a set as its vectors and weights, in order, so that any change to the set shows up.
@@ -118,23 +117,24 @@ struct ComposerTests {
         }
     }
 
-    /// Pins the union, intersection and symmetric difference of the built-in tunes' duration vectors,
+    /// Pins the union, intersection and symmetric difference of the test patterns' duration vectors,
     /// so that refactoring `WeightedSet` can't change the music unnoticed.
     @Test func testDurationSetsAreUnchanged() {
         let expected = [
-            "Quaver,Quaver,Quaver=8 Quaver,Quaver,Crotchet=8 Quaver,Crotchet,Quaver=1 Quaver,Crotchet,Crotchet=8 Quaver,Crotchet,Dotted Minim=2 Crotchet,Quaver,Quaver=9 Crotchet,Crotchet,Quaver=5 Crotchet,Crotchet,Crotchet=12 Crotchet,Crotchet,Dotted Crotchet=3 Crotchet,Dotted Crotchet,Quaver=3 Crotchet,Dotted Minim,Crotchet=1 Dotted Crotchet,Quaver,Quaver=1 Dotted Crotchet,Quaver,Crotchet=3 Dotted Minim,Crotchet,Crotchet=1 Quaver,Quaver,Dotted Crotchet=1 Quaver,Quaver,Minim=1 Quaver,Quaver,Dotted Minim=2 Quaver,Dotted Crotchet,Quaver=1 Quaver,Minim,Crotchet=1 Quaver,Dotted Minim,Quaver=1 Crotchet,Crotchet,Minim=2 Crotchet,Minim,Crotchet=2 Minim,Crotchet,Quaver=3 Dotted Minim,Quaver,Quaver=1",
-            "Quaver,Quaver,Quaver=8 Quaver,Quaver,Crotchet=8 Quaver,Crotchet,Crotchet=8 Crotchet,Quaver,Quaver=9 Crotchet,Crotchet,Quaver=5 Crotchet,Crotchet,Crotchet=12 Crotchet,Crotchet,Dotted Crotchet=3 Crotchet,Dotted Crotchet,Quaver=3 Dotted Crotchet,Quaver,Crotchet=3",
-            "Quaver,Crotchet,Quaver=1 Quaver,Crotchet,Dotted Minim=2 Crotchet,Dotted Minim,Crotchet=1 Dotted Crotchet,Quaver,Quaver=1 Dotted Minim,Crotchet,Crotchet=1 Quaver,Quaver,Dotted Crotchet=1 Quaver,Quaver,Minim=1 Quaver,Quaver,Dotted Minim=2 Quaver,Dotted Crotchet,Quaver=1 Quaver,Minim,Crotchet=1 Quaver,Dotted Minim,Quaver=1 Crotchet,Crotchet,Minim=2 Crotchet,Minim,Crotchet=2 Minim,Crotchet,Quaver=3 Dotted Minim,Quaver,Quaver=1",
+            "Quaver,Quaver,Quaver=3 Quaver,Quaver,Crotchet=3 Quaver,Quaver,Dotted Crotchet=1 Quaver,Quaver,Minim=1 Quaver,Quaver,Dotted Minim=2 Quaver,Crotchet,Quaver=1 Quaver,Crotchet,Crotchet=3 Quaver,Crotchet,Dotted Minim=2 Quaver,Dotted Crotchet,Quaver=1 Quaver,Minim,Crotchet=1 Quaver,Dotted Minim,Quaver=1 Crotchet,Quaver,Quaver=3 Crotchet,Crotchet,Quaver=3 Crotchet,Crotchet,Crotchet=3 Crotchet,Crotchet,Dotted Crotchet=2 Crotchet,Crotchet,Minim=2 Crotchet,Dotted Crotchet,Quaver=2 Crotchet,Minim,Crotchet=2 Crotchet,Dotted Minim,Crotchet=1 Dotted Crotchet,Quaver,Quaver=1 Dotted Crotchet,Quaver,Crotchet=2 Minim,Crotchet,Quaver=2 Dotted Minim,Quaver,Quaver=1 Dotted Minim,Crotchet,Crotchet=1",
+            "Quaver,Quaver,Quaver=3 Quaver,Quaver,Crotchet=3 Quaver,Crotchet,Crotchet=3 Crotchet,Quaver,Quaver=3 Crotchet,Crotchet,Quaver=3 Crotchet,Crotchet,Crotchet=3 Crotchet,Crotchet,Dotted Crotchet=2 Crotchet,Dotted Crotchet,Quaver=2 Dotted Crotchet,Quaver,Crotchet=2",
+            "Quaver,Quaver,Dotted Crotchet=1 Quaver,Quaver,Minim=1 Quaver,Quaver,Dotted Minim=2 Quaver,Crotchet,Quaver=1 Quaver,Crotchet,Dotted Minim=2 Quaver,Dotted Crotchet,Quaver=1 Quaver,Minim,Crotchet=1 Quaver,Dotted Minim,Quaver=1 Crotchet,Crotchet,Minim=2 Crotchet,Minim,Crotchet=2 Crotchet,Dotted Minim,Crotchet=1 Dotted Crotchet,Quaver,Quaver=1 Minim,Crotchet,Quaver=2 Dotted Minim,Quaver,Quaver=1 Dotted Minim,Crotchet,Crotchet=1",
         ]
         #expect(composer.durations.map { fingerprint($0) { "\($0)" } } == expected)
     }
 
-    /// Pins the union, intersection and symmetric difference of the built-in tunes' interval vectors.
+    /// Pins the union, intersection and symmetric difference of the test patterns' interval vectors,
+    /// so that refactoring `WeightedSet` or its decoding can't change the music unnoticed.
     @Test func testIntervalSetsAreUnchanged() {
         let expected = [
-            "+1,+2,0=2 +1,-1,-2=1 +1,-3,0=1 +2,+1,-1=1 +2,+2,-2=3 +2,-2,-2=2 +2,0,-2=2 +3,+2,+1=1 +4,+1,+2=1 +4,+3,+2=1 +5,+2,+2=3 +5,0,-2=1 -1,+1,-3=1 -1,-2,+5=1 -1,-2,-2=2 -1,-9,+5=1 -2,+4,+1=1 -2,+5,0=1 -2,-1,+1=4 -2,-1,-2=2 -2,-1,-9=1 -2,-2,+4=1 -3,-4,+4=1 -3,0,0=1 -4,+4,+3=1 -9,+5,+2=1 0,-2,-1=2 0,-3,-4=1 0,0,-3=1 +1,+2,-7=2 +1,+9,0=1 +2,+1,+2=2 +2,-2,+2=2 +2,-7,+4=2 +2,0,+2=1 +4,-2,-2=2 +5,-5,+5=2 +9,0,-2=1 -1,+1,+2=1 -1,+1,+9=1 -1,-4,0=1 -2,+2,+1=2 -2,+2,-2=1 -2,-1,-4=1 -2,-2,-1=5 -4,0,+5=1 -5,+5,+2=2 -7,+4,-2=2 0,+2,0=1 0,+5,-5=1 0,-2,+2=1 0,-2,-2=1",
-            "+1,+2,0=2 +2,+2,-2=3 +2,-2,-2=2 +2,0,-2=2 +5,+2,+2=3 -1,-2,-2=2 -2,-1,+1=4 -2,-1,-2=2",
-            "+1,-1,-2=1 +1,-3,0=1 +2,+1,-1=1 +3,+2,+1=1 +4,+1,+2=1 +4,+3,+2=1 +5,0,-2=1 -1,+1,-3=1 -1,-2,+5=1 -1,-9,+5=1 -2,+4,+1=1 -2,+5,0=1 -2,-1,-9=1 -2,-2,+4=1 -3,-4,+4=1 -3,0,0=1 -4,+4,+3=1 -9,+5,+2=1 0,-2,-1=2 0,-3,-4=1 0,0,-3=1 +1,+2,-7=2 +1,+9,0=1 +2,+1,+2=2 +2,-2,+2=2 +2,-7,+4=2 +2,0,+2=1 +4,-2,-2=2 +5,-5,+5=2 +9,0,-2=1 -1,+1,+2=1 -1,+1,+9=1 -1,-4,0=1 -2,+2,+1=2 -2,+2,-2=1 -2,-1,-4=1 -2,-2,-1=5 -4,0,+5=1 -5,+5,+2=2 -7,+4,-2=2 0,+2,0=1 0,+5,-5=1 0,-2,+2=1 0,-2,-2=1",
+            "+1,+2,-7=2 +1,+2,0=2 +1,+9,0=1 +1,-1,-2=1 +2,+1,+2=2 +2,+1,-1=1 +2,+2,-2=2 +2,-2,+2=2 +2,-2,-2=2 +2,-7,+4=2 +2,0,+2=1 +2,0,-2=2 +3,+2,+1=1 +4,+1,+2=1 +4,+3,+2=1 +4,-2,-2=2 +5,+2,+2=2 +5,-5,+5=2 +5,0,-2=1 +9,0,-2=1 -1,+1,+2=1 -1,+1,+9=1 -1,+1,-3=1 -1,-2,+5=1 -1,-2,-2=2 -1,-4,0=1 -1,-9,+5=1 -2,+2,+1=2 -2,+2,-2=1 -2,+4,+1=1 -2,+5,0=1 -2,-1,+1=3 -2,-1,-2=2 -2,-1,-4=1 -2,-1,-9=1 -2,-2,+4=1 -2,-2,-1=3 -3,-4,+4=1 -3,0,0=1 -4,+4,+3=1 -4,0,+5=1 -5,+5,+2=2 -7,+4,-2=2 0,+2,0=1 0,-2,+2=1 0,-2,-1=2 0,-2,-2=1 0,0,-3=1",
+            "+1,+2,0=2 +2,+2,-2=2 +2,-2,-2=2 +2,0,-2=2 +5,+2,+2=2 -1,-2,-2=2 -2,-1,+1=3 -2,-1,-2=2",
+            "+1,+2,-7=2 +1,+9,0=1 +1,-1,-2=1 +2,+1,+2=2 +2,+1,-1=1 +2,-2,+2=2 +2,-7,+4=2 +2,0,+2=1 +3,+2,+1=1 +4,+1,+2=1 +4,+3,+2=1 +4,-2,-2=2 +5,-5,+5=2 +5,0,-2=1 +9,0,-2=1 -1,+1,+2=1 -1,+1,+9=1 -1,+1,-3=1 -1,-2,+5=1 -1,-4,0=1 -1,-9,+5=1 -2,+2,+1=2 -2,+2,-2=1 -2,+4,+1=1 -2,+5,0=1 -2,-1,-4=1 -2,-1,-9=1 -2,-2,+4=1 -2,-2,-1=3 -3,-4,+4=1 -3,0,0=1 -4,+4,+3=1 -4,0,+5=1 -5,+5,+2=2 -7,+4,-2=2 0,+2,0=1 0,-2,+2=1 0,-2,-1=2 0,-2,-2=1 0,0,-3=1",
         ]
         #expect(composer.intervals.map { fingerprint($0, short) } == expected)
     }
@@ -148,22 +148,22 @@ struct ComposerTests {
 
     /// A selection keeps only the sets for its operations, in the usual order, whatever order they're written in.
     @Test func testSelectionOperations() {
-        let selected = Composer(selection: NoteSelection(tunes: NoteSelection.standard.tunes, operations: [.symmetricDifference, .intersection]))
+        let selected = Composer(selection: NoteSelection(patterns: NoteSelection.standard.patterns, operations: [.symmetricDifference, .intersection]))
         #expect(selected.durations == [composer.durations[1], composer.durations[2]])
         #expect(selected.intervals == [composer.intervals[1], composer.intervals[2]])
     }
 
-    /// A selection can take its patterns from a single tune.
-    @Test func testSelectionTunes() {
-        let selected = Composer(selection: NoteSelection(tunes: [.theBritishGrenadiers], vectorWidth: 2, operations: [.union]))
-        #expect(selected.tunes.map(\.title) == ["The British Grenadiers"])
-        #expect(selected.vectorWidth == 2)
-        #expect(selected.durations == [Tune.theBritishGrenadiers.noteDurationVectors(width: 2)])
+    /// A selection's composer takes its sets, and their width, from the selection's patterns.
+    @Test func testSelectionPatterns() throws {
+        let selected = Composer(selection: NoteSelection(patterns: .test, operations: [.union]))
+        #expect(selected.vectorWidth == 3)
+        #expect(selected.durations == [try #require(NotePatterns.test.durations[.union])])
+        #expect(selected.intervals == [try #require(NotePatterns.test.intervals[.union])])
     }
 
     // MARK: - Ranges and tempo
 
-    /// The tunes span D2 to E3. A violin from G2 lifts them an octave, so their lowest note is in
+    /// The patterns' pitches span D2 to E3. A violin from G2 lifts them an octave, so their lowest note is in
     /// range; a cello whose range holds them leaves them where they are; and an instrument whose
     /// range lies above them lifts them as many octaves as it takes.
     @Test func testOctaveShift() {
@@ -213,7 +213,7 @@ struct ComposerTests {
     @Test func testTempoScalesHowManyNotesFillADuration() {
         var generator = SeededRandomNumberGenerator(seed: 7)
         var standard = Composer(selection: .standard)
-        var fast = Composer(selection: NoteSelection(tunes: NoteSelection.standard.tunes, tempo: 120))
+        var fast = Composer(selection: NoteSelection(patterns: NoteSelection.standard.patterns, tempo: 120))
         var copy = generator
         let atStandard = standard.composeAssignment(instrument: .viola, duration: .seconds(60), using: &generator)
         let atFast = fast.composeAssignment(instrument: .viola, duration: .seconds(60), using: &copy)

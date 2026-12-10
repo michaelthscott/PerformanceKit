@@ -665,3 +665,25 @@ private struct Numbered: Weighted, Comparable, CustomStringConvertible {
         "\(number)"
     }
 }
+
+/// A weighted letter that can be written as JSON.
+struct CodableLetter: Weighted, Comparable, Hashable, Codable {
+    let letter: String
+    var weight: Int
+
+    static func < (lhs: CodableLetter, rhs: CodableLetter) -> Bool { lhs.letter < rhs.letter }
+    static func == (lhs: CodableLetter, rhs: CodableLetter) -> Bool { lhs.letter == rhs.letter }
+    func hash(into hasher: inout Hasher) { hasher.combine(letter) }
+}
+
+struct WeightedSetCodableTests {
+    /// A set reads back with the same elements, weights and order, without its zero-weight slots.
+    @Test func testRoundTrip() throws {
+        var set = WeightedSet([CodableLetter(letter: "B", weight: 2), CodableLetter(letter: "A", weight: 1), CodableLetter(letter: "C", weight: 3)])
+        set.remove(CodableLetter(letter: "C", weight: 0))
+        let read = try JSONDecoder().decode(WeightedSet<CodableLetter>.self, from: JSONEncoder().encode(set))
+        #expect(read == set)
+        #expect(read.elements.map(\.letter) == ["A", "B"])
+        #expect(read.elements.map(\.weight) == [1, 2])
+    }
+}

@@ -6,9 +6,9 @@
 //
 
 import Testing
-@testable import PerformanceMusic
+@testable import PerformancePatterns
+import PerformanceMusic
 import PerformanceUtilities
-import PerformanceTestSupport
 
 final class TuneTests {
 	var notes: [Note]!

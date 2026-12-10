@@ -8,6 +8,11 @@
 import Foundation
 import PerformanceUtilities
 
+public typealias NoteDurationVector = Vector<NoteDuration>
+public typealias NoteIntervalVector = Vector<NoteInterval>
+public typealias NoteDurationVectors = WeightedSet<NoteDurationVector>
+public typealias NoteIntervalVectors = WeightedSet<NoteIntervalVector>
+
 /// A pattern of consecutive intervals or durations taken from a tune, weighted by how often it occurs.
 ///
 /// A vector's identity is its elements alone, so a `WeightedSet` of vectors finds a pattern whatever
@@ -39,6 +44,8 @@ extension Vector: Comparable {
         lhs.elements == rhs.elements
     }
 }
+
+extension Vector: Sendable where Element: Sendable {}
 
 extension Vector: Hashable {
 	/// Hashes the elements alone, so that vectors which are equal, whatever their weights, hash the same.

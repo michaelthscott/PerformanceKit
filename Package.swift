@@ -22,6 +22,8 @@ let package = Package(
         .library(name: "PerformanceMusic", targets: ["PerformanceMusic"]),
         .library(name: "PerformanceSpeech", targets: ["PerformanceSpeech"]),
         .library(name: "PerformanceTestSupport", targets: ["PerformanceTestSupport"]),
+        .library(name: "PerformancePatterns", targets: ["PerformancePatterns"]),
+        .executable(name: "performance-patterns", targets: ["performance-patterns"]),
     ],
     targets: [
         .target(
@@ -47,6 +49,16 @@ let package = Package(
             dependencies: ["PerformanceUtilities", "PerformanceSpeech"],
             swiftSettings: swiftSettings
         ),
+        .target(
+            name: "PerformancePatterns",
+            dependencies: ["PerformanceUtilities", "PerformanceMusic"],
+            swiftSettings: swiftSettings
+        ),
+        .executableTarget(
+            name: "performance-patterns",
+            dependencies: ["PerformanceMusic", "PerformancePatterns"],
+            swiftSettings: swiftSettings
+        ),
         .testTarget(
             name: "PerformanceUtilitiesTests",
             dependencies: ["PerformanceUtilities", "PerformanceTestSupport"],
@@ -55,7 +67,12 @@ let package = Package(
         .testTarget(
             name: "PerformanceMusicTests",
             dependencies: ["PerformanceMusic", "PerformanceTestSupport"],
-            resources: [.copy("Resources/TestScore.md")],
+            resources: [.copy("Resources/TestScore.md"), .copy("Resources/TestPatterns.json")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "PerformancePatternsTests",
+            dependencies: ["PerformancePatterns", "PerformanceMusic", "PerformanceTestSupport"],
             swiftSettings: swiftSettings
         ),
         .testTarget(

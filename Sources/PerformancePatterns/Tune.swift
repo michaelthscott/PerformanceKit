@@ -5,16 +5,13 @@
 //  Created by Michael Scott on 05/12/2023.
 //
 
+import PerformanceMusic
 import PerformanceUtilities
-
-public typealias NoteDurationVector = Vector<NoteDuration>
-public typealias NoteIntervalVector = Vector<NoteInterval>
-public typealias NoteDurationVectors = WeightedSet<NoteDurationVector>
-public typealias NoteIntervalVectors = WeightedSet<NoteIntervalVector>
 
 /// A tune, whose notes are written at their pitches and durations, at the standard tempo.
 ///
-/// The package has no tunes of its own: each app writes the tunes its music is composed from.
+/// Tunes never reach the kit: a ``PatternExtractor`` turns them into the ``NotePatterns`` the
+/// music is composed from.
 public struct Tune: Sendable, Hashable {
     /// A tune of random notes, at least one, at the default velocity.
     public static func randomTune(title: String, length: Int) -> Tune {

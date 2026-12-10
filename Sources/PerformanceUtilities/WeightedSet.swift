@@ -183,6 +183,24 @@ extension WeightedSet: Hashable where Element: Hashable {
     }
 }
 
+// MARK: - Sendable
+extension WeightedSet: Sendable where Element: Sendable {}
+
+// MARK: - Codable
+extension WeightedSet: Codable where Element: Codable {
+    /// Encodes the weighted elements, each with its weight, in order. Zero-weight slots are left out.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(weightedElements)
+    }
+
+    /// Decodes the elements, summing the weights of identical elements and sorting them, as `init(_:)` does.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.init(try container.decode([Element].self))
+    }
+}
+
 // MARK: - Set operations
 
 // These follow SetAlgebra's names, but the set doesn't conform to it: adding weights breaks its laws,
