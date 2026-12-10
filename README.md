@@ -133,6 +133,16 @@ The options are `--width` (3 by default), `--max-run` (2 × width + 1 by default
 `--operations`, which keeps only some of `union`, `intersection` and `symmetricDifference`. Run
 `swift run performance-patterns --help` for details.
 
+To add the patterns to your app, choose **+ › New Data Set** in its asset catalog, name the set
+`NotePatterns`, and drag `NotePatterns.json` into it. Then load them with
+`NotePatterns.asset(named: "NotePatterns")`, as in the example above.
+
+Each run of the tool gives slightly different patterns, so run it once, commit the JSON to your app,
+and run it again only when your tunes change.
+
+If your app used to write its tunes as `Tune` values, delete them when you switch to patterns, so
+that the tunes stop shipping with it.
+
 ### What the patterns hide, and what they don't
 
 The patterns hold no titles, no order of notes, and nothing that ties a rhythm to a pitch. The
