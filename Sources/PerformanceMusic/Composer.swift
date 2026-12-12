@@ -5,6 +5,7 @@
 //  Created by Michael Scott on 05/12/2023.
 //
 
+import Foundation
 import PerformanceUtilities
 
 /// A composer composes melodies from note patterns.
@@ -102,6 +103,9 @@ public struct Composer {
     ///   - generator: The random number generator the patterns and dynamics are chosen with.
     /// - Returns: The assignment.
     public mutating func composeAssignment<T: RandomNumberGenerator>(instrument: Instrument, duration: Duration, using generator: inout T) -> Assignment {
+        if let style = patterns.style {
+            return composeAssignment(in: style, instrument: instrument, duration: duration, using: &generator)
+        }
         let (floor, ceiling) = bounds(for: instrument)
         let shift = octaveShift(for: instrument)
         let initialNote = nextInitialNote(for: instrument, using: &generator)
@@ -165,6 +169,192 @@ public struct Composer {
             instrumentInitialNotes[instrument.name] = Cycle(elements: initialNotes.elements, startingAt: start)
         }
         return instrumentInitialNotes[instrument.name, default: initialNotes].next()
+    }
+
+    // MARK: - Composing in a style
+
+    /// The group of the style the composer composes in, and its home note, as a pitch class.
+    public struct Tonality: Sendable, Hashable {
+        /// The index of the group among the style's groups.
+        public let group: Int
+        /// The home note, from C, 0, to B, 11.
+        public let tonic: Int
+    }
+
+    /// The group and home note every assignment is composed in, chosen with the first assignment, so
+    /// that every instrument the composer composes for plays in the same key. `nil` until then, and
+    /// always without a style.
+    public private(set) var tonality: Tonality?
+
+    /// The tonality, choosing it the first time: a group in proportion to its tunes, then one of its
+    /// tunes' home notes in proportion to how many tunes have it.
+    private mutating func tonality<T: RandomNumberGenerator>(in style: MelodicStyle, using generator: inout T) -> Tonality {
+        if let tonality { return tonality }
+        let group = Self.randomIndex(weights: style.groups.map { Double($0.tuneCount) }, using: &generator)
+        let tonic = Self.randomIndex(weights: style.groups[group].homeNotes.map(Double.init), using: &generator)
+        let chosen = Tonality(group: group, tonic: tonic)
+        tonality = chosen
+        return chosen
+    }
+
+    /// One move of a motif: the semitones moved to a note, and how long that note lasts.
+    private struct Step {
+        let semitones: Int
+        let duration: NoteDuration
+    }
+
+    /// The chance a repeated motif's note is chosen afresh, so that repeats vary a little.
+    static let variation = 0.25
+
+    /// Composes an assignment in the style.
+    ///
+    /// The melody moves by the intervals and durations of the patterns, but each pitch is chosen from
+    /// those near where the interval leads, weighing how well each fits the style: how much its scale
+    /// degree is used, how often it follows the last, whether it turns back after a jump as the tunes
+    /// do, and how near it is to where the tunes spend their time. Now and then a motif the melody has
+    /// already played comes back, slightly varied. After about as many notes as the tunes play between
+    /// pauses, the melody moves to a note the tunes pause on and pauses there.
+    private mutating func composeAssignment<T: RandomNumberGenerator>(in style: MelodicStyle, instrument: Instrument, duration: Duration, using generator: inout T) -> Assignment {
+        let tonality = tonality(in: style, using: &generator)
+        let group = style.groups[tonality.group]
+        let (floor, ceiling) = bounds(for: instrument)
+        let lowest = Int(floor.value.rawValue)
+        let highest = Int(ceiling.value.rawValue)
+        let shift = octaveShift(for: instrument)
+
+        // Where the tunes spend their time, moved into the instrument's range as the tunes are.
+        let low = min(max(Int(floorNote.value.rawValue) + shift, lowest), highest)
+        let high = min(max(Int(ceilingNote.value.rawValue) + shift, lowest), highest)
+        let centre = Double(low) + Double(group.register.centre) / 100 * Double(high - low)
+        let spread = max(Double(group.register.spread) / 100 * Double(high - low), 1.5)
+
+        func degree(_ value: Int) -> Int {
+            MelodicStyle.Group.degree(of: value, tonic: tonality.tonic)
+        }
+
+        /// How well the pitch fits the style, moving from the previous pitch after the last move.
+        func fit(_ pitch: Int, from previous: Int, after lastMove: Int?, pausing: Bool) -> Double {
+            var weight = MelodicStyle.Group.likelihood(group.degrees[degree(pitch)])
+            let row = group.transitions[degree(previous)]
+            if row.contains(where: { $0 > 0 }) {
+                weight *= MelodicStyle.Group.likelihood(row[degree(pitch)])
+            }
+            if let lastMove, lastMove != 0 {
+                let move = pitch - previous
+                let reversal = group.reversal(after: lastMove)
+                weight *= move == 0 ? 0.5 : (move > 0) != (lastMove > 0) ? reversal : 1 - reversal
+            }
+            let distance = (Double(pitch) - centre) / spread
+            weight *= exp(-0.5 * distance * distance) + 0.05
+            if pausing, let pauses = group.pauses {
+                weight *= MelodicStyle.Group.likelihood(pauses.degrees[degree(pitch)])
+            }
+            return weight
+        }
+
+        /// A pitch near where the move from the previous pitch leads, chosen by how well each fits.
+        func choosePitch(from previous: Int, moving semitones: Int, after lastMove: Int?, pausing: Bool) -> Int {
+            let target = min(max(previous + semitones, lowest), highest)
+            let nearness = [1.0, 0.35, 0.1]
+            let candidates = (max(target - 2, lowest)...min(target + 2, highest)).map { $0 }
+            let weights = candidates.map { nearness[abs($0 - target)] * fit($0, from: previous, after: lastMove, pausing: pausing) }
+            return candidates[Self.randomIndex(weights: weights, using: &generator)]
+        }
+
+        func noteValue(_ pitch: Int) -> NoteValue {
+            guard let value = NoteValue(rawValue: UInt8(pitch)) else {
+                fatalError("Undefined note value: \(pitch)")
+            }
+            return value
+        }
+
+        // The opening: the next initial note, moved into range, then to the best fitting pitch near it.
+        let initialNote = nextInitialNote(for: instrument, using: &generator)
+        let openingDuration = randomDurationVector(using: &generator).first ?? initialNote.duration
+        let start = min(max(Int(initialNote.value.rawValue) + shift, lowest), highest)
+        let openingPitch = (max(start - 2, lowest)...min(start + 2, highest)).max { lhs, rhs in
+            let lhsWeight = MelodicStyle.Group.likelihood(group.degrees[degree(lhs)]) / Double(1 + abs(lhs - start))
+            let rhsWeight = MelodicStyle.Group.likelihood(group.degrees[degree(rhs)]) / Double(1 + abs(rhs - start))
+            return lhsWeight < rhsWeight
+        } ?? start
+        var notes = [Note(value: noteValue(openingPitch), on: NoteVelocity.gaussianRandom(using: &generator), duration: openingDuration)]
+        var currentDuration = openingDuration.duration(atTempo: tempo)
+
+        var previous = openingPitch
+        var lastMove: Int?
+        var motifs: [[Step]] = []
+        var sincePause = 1
+        var pauseSpacing = nextPauseSpacing(group, using: &generator)
+
+        while currentDuration < duration {
+            // A motif played before, or a fresh one from the patterns.
+            let repeating = !motifs.isEmpty && Double.random(in: 0..<100, using: &generator) < Double(group.repetition)
+            let steps: [Step]
+            if repeating, let motif = motifs.randomElement(using: &generator) {
+                steps = motif
+            } else {
+                steps = zip(randomIntervalVector(using: &generator), randomDurationVector(using: &generator)).map { interval, duration in
+                    Step(semitones: interval.semitones, duration: duration)
+                }
+            }
+
+            var played: [Step] = []
+            for step in steps {
+                let pausing = pauseSpacing.map { sincePause + 1 >= $0 } ?? false
+                let exact = previous + step.semitones
+                let keep = repeating && !pausing && (lowest...highest).contains(exact) && Double.random(in: 0..<1, using: &generator) >= Self.variation
+                let pitch = keep ? exact : choosePitch(from: previous, moving: step.semitones, after: lastMove, pausing: pausing)
+                var noteDuration = step.duration
+                if pausing, group.pauses?.kind == .longNotes, let length = Self.randomShare(group.pauses?.lengths, using: &generator) {
+                    noteDuration = max(noteDuration, length)
+                }
+                notes.append(Note(value: noteValue(pitch), on: NoteVelocity.gaussianRandom(using: &generator), duration: noteDuration))
+                currentDuration += noteDuration.duration(atTempo: tempo)
+                played.append(Step(semitones: pitch - previous, duration: noteDuration))
+                if pitch != previous {
+                    lastMove = pitch - previous
+                }
+                previous = pitch
+                sincePause += 1
+
+                if pausing {
+                    if group.pauses?.kind == .rests, let length = Self.randomShare(group.pauses?.lengths, using: &generator) {
+                        notes.append(.rest(length, at: noteValue(pitch)))
+                        currentDuration += length.duration(atTempo: tempo)
+                    }
+                    sincePause = 0
+                    pauseSpacing = nextPauseSpacing(group, using: &generator)
+                }
+            }
+            if !repeating {
+                motifs.append(played)
+            }
+        }
+        return Assignment(instrument: instrument, notes: Cycle<Note>(elements: notes))
+    }
+
+    /// How many notes to play before the next pause, or `nil` if the style never pauses.
+    private func nextPauseSpacing<T: RandomNumberGenerator>(_ group: MelodicStyle.Group, using generator: inout T) -> Int? {
+        Self.randomShare(group.pauses?.spacing, using: &generator)
+    }
+
+    /// A value chosen in proportion to its weight, or `nil` if there are none.
+    private static func randomShare<Value, T: RandomNumberGenerator>(_ shares: [MelodicStyle.Share<Value>]?, using generator: inout T) -> Value? {
+        guard let shares, !shares.isEmpty else { return nil }
+        return shares[randomIndex(weights: shares.map { Double($0.weight) }, using: &generator)].value
+    }
+
+    /// An index chosen in proportion to the weights, or uniformly if they're all 0.
+    static func randomIndex<T: RandomNumberGenerator>(weights: [Double], using generator: inout T) -> Int {
+        precondition(!weights.isEmpty, "Nothing to choose from")
+        let total = weights.reduce(0) { $0 + max($1, 0) }
+        guard total > 0 else { return Int.random(in: weights.indices, using: &generator) }
+        var remaining = Double.random(in: 0..<total, using: &generator)
+        for (index, weight) in weights.enumerated() {
+            remaining -= max(weight, 0)
+            if remaining < 0 { return index }
+        }
+        return weights.count - 1
     }
 
     /// Composes an assignment for the specified instrument and duration, chosen with the system's random number generator.

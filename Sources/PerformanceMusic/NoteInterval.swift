@@ -30,6 +30,17 @@ public enum NoteInterval: Sendable {
     }
 }
 
+extension NoteInterval {
+    /// The interval in semitones: positive rising, negative falling, and 0 level.
+    public var semitones: Int {
+        switch self {
+        case .rising(let by): by
+        case .falling(let by): -by
+        case .level: 0
+        }
+    }
+}
+
 extension NoteInterval: Equatable {
 }
 

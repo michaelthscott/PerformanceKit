@@ -70,6 +70,8 @@ public struct PrivacyReport: Sendable, Hashable {
 ///   someone fit the overlapping patterns back together.
 /// - While any stretch of a tune longer than ``maximumRun`` notes could still be rebuilt for certain,
 ///   as ``ReconstructionCheck`` finds, a rare pattern near its middle is dropped.
+/// - The tunes' ``MelodicStyle``, worked out by a ``StyleExtractor``, holds only rounded tendencies
+///   pooled across the tunes, never an order of notes.
 ///
 /// This makes rebuilding a tune uncertain rather than impossible, and a tune is hidden better among
 /// others than alone. The music composed from the patterns keeps the tunes' character, but drifts
@@ -81,6 +83,9 @@ public struct PatternExtractor {
     public var maximumRun: Int
     /// The set operations whose combinations are kept.
     public var operations: [Composer.SetOperation]
+    /// Whether the tunes' style is kept too. Without it, the patterns are written in version 1 of the
+    /// format, which older versions of the kit can read, and melodies move by the patterns alone.
+    public var includesStyle: Bool
 
     /// What's extracted: the patterns to ship, and a report on how well they hide the tunes.
     public struct Extraction: Sendable {
@@ -95,10 +100,11 @@ public struct PatternExtractor {
 
     /// An extractor of patterns of the width, allowing runs of up to `maximumRun` notes, or
     /// ``defaultMaximumRun(width:)`` if none is given.
-    public init(vectorWidth: UInt = 3, maximumRun: Int? = nil, operations: [Composer.SetOperation] = Composer.SetOperation.allCases) {
+    public init(vectorWidth: UInt = 3, maximumRun: Int? = nil, operations: [Composer.SetOperation] = Composer.SetOperation.allCases, includesStyle: Bool = true) {
         self.vectorWidth = vectorWidth
         self.maximumRun = maximumRun ?? Self.defaultMaximumRun(width: vectorWidth)
         self.operations = operations
+        self.includesStyle = includesStyle
     }
 
     /// Extracts the tunes' patterns.
@@ -119,18 +125,21 @@ public struct PatternExtractor {
             throw PatternExtractorError.tunesTooShort(width: vectorWidth)
         }
 
-        let durationSequences = tunes.map { $0.notes.elements.map(\.duration) }
-        let intervalSequences = tunes.map { tune in
-            zip(tune.notes.elements, tune.notes.elements.dropFirst()).map { NoteInterval(from: $0, to: $1) }
+        // Rests are left out, as they are from the patterns.
+        let soundingNotes = tunes.map(\.soundingNotes.elements)
+        let durationSequences = soundingNotes.map { $0.map(\.duration) }
+        let intervalSequences = soundingNotes.map { notes in
+            zip(notes, notes.dropFirst()).map { NoteInterval(from: $0, to: $1) }
         }
         let durationReport = breakChains(in: &durations, sequences: durationSequences, notesBeyondElements: 0, using: &generator)
         let intervalReport = breakChains(in: &intervals, sequences: intervalSequences, notesBeyondElements: 1, using: &generator)
 
-        let pitches = Cycle(elements: tunes.flatMap { $0.notes.elements.map(\.value) }).elementsByFrequency
+        let pitches = Cycle(elements: soundingNotes.flatMap { $0.map(\.value) }).elementsByFrequency
         let patterns = NotePatterns(vectorWidth: vectorWidth,
                                     pitches: pitches,
                                     durations: durations.mapValues(Self.canonical),
-                                    intervals: intervals.mapValues(Self.canonical))
+                                    intervals: intervals.mapValues(Self.canonical),
+                                    style: includesStyle ? StyleExtractor().extract(from: tunes) : nil)
         let report = PrivacyReport(tuneCount: tunes.count, maximumRun: maximumRun, intervals: intervalReport, durations: durationReport)
         return Extraction(patterns: patterns, report: report)
     }

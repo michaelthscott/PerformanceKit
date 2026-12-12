@@ -372,11 +372,11 @@ public struct Declamation: Sendable, Equatable {
     }
 
     /// The note the music plays most often across the events, the lowest such note when several tie,
-    /// or `nil` when the events have no notes.
+    /// or `nil` when the events have no notes that sound. Rests aren't counted.
     public static func baseline(for events: [Event]) -> NoteValue? {
         var counts: [NoteValue: Int] = [:]
         for event in events {
-            for note in event.notes.elements {
+            for note in event.notes.elements where !note.isRest {
                 counts[note.value, default: 0] += 1
             }
         }

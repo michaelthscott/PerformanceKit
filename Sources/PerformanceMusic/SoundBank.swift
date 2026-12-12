@@ -192,16 +192,19 @@ public actor SoundBank {
         try startEngine()
     }
 
-    /// Starts the note sounding on the instrument at the volume. Does nothing if the instrument
-    /// hasn't been loaded, or if the volume leaves the note silent, as a velocity of 0 would stop it.
+    /// Starts the note sounding on the instrument at the volume. Does nothing for a rest, if the
+    /// instrument hasn't been loaded, or if the volume leaves the note silent, as a velocity of 0 would stop it.
     public func startNote(_ note: Note, instrument: Instrument, volume: Double = 1) {
+        guard !note.isRest else { return }
         let velocity = note.on.scaled(by: volume)
         guard velocity > 0 else { return }
         samplers[instrument.name]?.startNote(note.value.rawValue, withVelocity: velocity, onChannel: 0)
     }
 
-    /// Stops the note sounding on the instrument. Does nothing if the instrument hasn't been loaded.
+    /// Stops the note sounding on the instrument. Does nothing for a rest, which never sounded, or if
+    /// the instrument hasn't been loaded.
     public func stopNote(_ note: Note, instrument: Instrument) {
+        guard !note.isRest else { return }
         samplers[instrument.name]?.stopNote(note.value.rawValue, onChannel: 0)
     }
 }

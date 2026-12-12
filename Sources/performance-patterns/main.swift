@@ -16,7 +16,9 @@ let usage = """
     Usage: performance-patterns [options] <tune file>...
 
     Writes the note patterns PerformanceKit composes from, made from the tunes in the files.
-    Each file holds one tune, written as notes such as "D3 quaver, F#2 dotted crotchet".
+    Each file holds one tune, written as notes such as "D3 quaver, F#2 dotted crotchet", and
+    rests such as "rest quaver". Each tune's key is worked out from its notes; if it's wrong,
+    a line such as "key: E minor" in the file says what it is.
 
     Options:
       -o, --output <file>     Where to write the JSON. Without this, it's written to standard output.
@@ -24,6 +26,8 @@ let usage = """
       -m, --max-run <n>       The most notes of a tune that may be rebuilt for certain. Default: 2 × width + 1.
       --operations <list>     The set operations to keep, separated by commas, from union,
                               intersection and symmetricDifference. Default: all of them.
+      --no-style              Leaves out the tunes' style (their scale, movement, pauses and
+                              repetition), writing patterns older versions of the kit can read.
       -h, --help              Shows this help.
 
     """
@@ -43,6 +47,7 @@ var output: String?
 var width: UInt = 3
 var maximumRun: Int?
 var operations = Composer.SetOperation.allCases
+var includesStyle = true
 var files: [String] = []
 
 var arguments = CommandLine.arguments.dropFirst()
@@ -75,6 +80,8 @@ while let argument = arguments.popFirst() {
             }
             return operation
         }
+    case "--no-style":
+        includesStyle = false
     default:
         if argument.hasPrefix("-") {
             fail("Unknown option \(argument)\n\n\(usage)")
@@ -98,7 +105,7 @@ let tunes: [Tune] = files.map { path in
     }
 }
 
-let extractor = PatternExtractor(vectorWidth: width, maximumRun: maximumRun, operations: operations)
+let extractor = PatternExtractor(vectorWidth: width, maximumRun: maximumRun, operations: operations, includesStyle: includesStyle)
 let extraction: PatternExtractor.Extraction
 do {
     extraction = try extractor.extract(from: tunes)
@@ -126,11 +133,45 @@ guard summary.isWithinLimit else {
         """)
 }
 
+if includesStyle {
+    // How many tunes sound bright and dark, and their home notes, naming no tune.
+    let keys = tunes.map(\.resolvedKey)
+    for (mood, label) in [(MelodicStyle.Mood.bright, "bright (major-like)"), (.dark, "dark (minor-like)")] {
+        let matching = keys.filter { $0.mood == mood }
+        guard !matching.isEmpty else { continue }
+        let homes = Dictionary(grouping: matching, by: \.description)
+            .sorted { $0.key < $1.key }
+            .map { "\($0.key) ×\($0.value.count)" }
+            .joined(separator: ", ")
+        report("  \(matching.count) \(label) tune\(matching.count == 1 ? "" : "s"): \(homes)")
+    }
+    if keys.contains(where: { $0.mood == .bright }) && keys.contains(where: { $0.mood == .dark }) {
+        report("  Each performance plays in one mood, chosen in proportion to its tunes.")
+    }
+}
+
+// Compose melodies as an app would, and check none reproduces a tune.
+var novelty = SystemRandomNumberGenerator()
+let check = NoveltyCheck.check(patterns: extraction.patterns, tunes: tunes, maximumRun: summary.maximumRun, using: &novelty)
+report("""
+      Novelty: of \(check.melodies) melodies composed, the most notes in a row any shares with a tune \
+    is \(check.longestSharedRun), against a limit of \(check.maximumRun).
+    """)
+if !check.isWithinLimit {
+    report("""
+        warning: \(check.melodiesOverLimit) of \(check.melodies) melodies share more than \(check.maximumRun) notes \
+        in a row with a tune. Consider more tunes, or a narrower --width.
+        """)
+}
+
 do {
     let json = try extraction.patterns.json()
     if let output {
-        try json.write(to: URL(fileURLWithPath: output))
-        report("Wrote \(output)")
+        // The full path, resolved against the current directory, so it's clear where the file went
+        // even when `swift run` was started somewhere unexpected.
+        let url = URL(fileURLWithPath: (output as NSString).expandingTildeInPath).standardizedFileURL
+        try json.write(to: url)
+        report("Wrote \(url.path)")
     } else {
         FileHandle.standardOutput.write(json)
         FileHandle.standardOutput.write(Data("\n".utf8))

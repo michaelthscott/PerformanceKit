@@ -13,12 +13,17 @@ import PerformanceUtilities
 ///
 /// The patterns hold the tunes' pitches, from the most to the least frequent, and their patterns of
 /// intervals and of durations, already combined across the tunes in each ``Composer/SetOperation``.
+/// They may also hold the tunes' ``MelodicStyle``: tendencies such as their scale and where they
+/// pause, which keep the melodies in key and calm.
 /// They hold no titles, no order of notes, and nothing that ties a rhythm to a pitch, so the tunes
 /// themselves never reach the kit. Make them privately from your tunes with the
 /// `performance-patterns` tool, and ship the JSON it writes, such as in a data asset.
 public struct NotePatterns: Sendable, Hashable {
-    /// The version of the JSON format this kit reads and writes.
-    public static let formatVersion = 1
+    /// The latest version of the JSON format this kit reads and writes.
+    ///
+    /// Patterns without a style are written as version 1, which older versions of the kit can read
+    /// too. Patterns with a style are written as version 2.
+    public static let formatVersion = 2
 
     /// The number of intervals or durations in each pattern.
     public let vectorWidth: UInt
@@ -29,15 +34,23 @@ public struct NotePatterns: Sendable, Hashable {
     public let durations: [Composer.SetOperation: NoteDurationVectors]
     /// The patterns of intervals made by each set operation. Operations that made nothing are left out.
     public let intervals: [Composer.SetOperation: NoteIntervalVectors]
+    /// The tunes' style, or `nil` for melodies that move by the patterns alone.
+    public let style: MelodicStyle?
 
-    /// Patterns of the width, with the pitches and the sets each operation made.
+    /// The version of the JSON format the patterns are written in: the lowest that holds them.
+    public var version: Int {
+        style == nil ? 1 : 2
+    }
+
+    /// Patterns of the width, with the pitches, the sets each operation made, and the style if there is one.
     ///
     /// Empty sets are left out, as though the operation had made nothing.
     /// - Precondition: There's at least one pitch, and every pattern is `vectorWidth` wide.
     public init(vectorWidth: UInt,
                 pitches: [NoteValue],
                 durations: [Composer.SetOperation: NoteDurationVectors],
-                intervals: [Composer.SetOperation: NoteIntervalVectors]) {
+                intervals: [Composer.SetOperation: NoteIntervalVectors],
+                style: MelodicStyle? = nil) {
         precondition(!pitches.isEmpty, "Note patterns need at least one pitch")
         precondition(durations.values.allSatisfy { $0.weightedElements.allSatisfy { $0.count == Int(vectorWidth) } }
                      && intervals.values.allSatisfy { $0.weightedElements.allSatisfy { $0.count == Int(vectorWidth) } },
@@ -46,6 +59,12 @@ public struct NotePatterns: Sendable, Hashable {
         self.pitches = pitches
         self.durations = durations.filter { !$0.value.isEmpty }
         self.intervals = intervals.filter { !$0.value.isEmpty }
+        self.style = style
+    }
+
+    /// The same patterns with the style.
+    public func with(style: MelodicStyle?) -> NotePatterns {
+        NotePatterns(vectorWidth: vectorWidth, pitches: pitches, durations: durations, intervals: intervals, style: style)
     }
 
     /// The lowest pitch.
@@ -91,16 +110,17 @@ public struct NotePatterns: Sendable, Hashable {
 
 extension NotePatterns: Codable {
     private enum CodingKeys: String, CodingKey {
-        case version, vectorWidth, pitches, durations, intervals
+        case version, vectorWidth, pitches, durations, intervals, style
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(Self.formatVersion, forKey: .version)
+        try container.encode(version, forKey: .version)
         try container.encode(vectorWidth, forKey: .vectorWidth)
         try container.encode(pitches, forKey: .pitches)
         try container.encode(durations, forKey: .durations)
         try container.encode(intervals, forKey: .intervals)
+        try container.encodeIfPresent(style, forKey: .style)
     }
 
     /// Reads the patterns, checking what `init(vectorWidth:pitches:durations:intervals:)` requires,
@@ -108,9 +128,9 @@ extension NotePatterns: Codable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let version = try container.decode(Int.self, forKey: .version)
-        guard version == Self.formatVersion else {
+        guard (1...Self.formatVersion).contains(version) else {
             throw DecodingError.dataCorruptedError(forKey: .version, in: container,
-                                                   debugDescription: "Note patterns version \(version) isn't version \(Self.formatVersion)")
+                                                   debugDescription: "Note patterns version \(version) is newer than version \(Self.formatVersion), the latest this kit reads")
         }
         let vectorWidth = try container.decode(UInt.self, forKey: .vectorWidth)
         let pitches = try container.decode([NoteValue].self, forKey: .pitches)
@@ -125,6 +145,10 @@ extension NotePatterns: Codable {
         guard intervals.values.allSatisfy({ $0.allSatisfy { $0.count == Int(vectorWidth) } }) else {
             throw DecodingError.dataCorruptedError(forKey: .intervals, in: container, debugDescription: "Every pattern must be \(vectorWidth) wide")
         }
-        self.init(vectorWidth: vectorWidth, pitches: pitches, durations: durations, intervals: intervals)
+        let style = version >= 2 ? try container.decodeIfPresent(MelodicStyle.self, forKey: .style) : nil
+        if let problem = style?.problem {
+            throw DecodingError.dataCorruptedError(forKey: .style, in: container, debugDescription: problem)
+        }
+        self.init(vectorWidth: vectorWidth, pitches: pitches, durations: durations, intervals: intervals, style: style)
     }
 }

@@ -51,6 +51,7 @@ note patterns privately from its own tunes with the `performance-patterns` tool,
 ### Note Patterns
 
 - ``NotePatterns``
+- ``MelodicStyle``
 - ``Vector``
 - ``NoteDurationVector``
 - ``NoteIntervalVector``

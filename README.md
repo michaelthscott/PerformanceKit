@@ -105,33 +105,64 @@ frequency, and their patterns of intervals and durations, combined across the tu
 your Mac with the `performance-patterns` tool, then add the JSON to your app's asset catalog as a
 data asset named `NotePatterns`. Keep the tune files out of your app and its repository.
 
-Write each tune in its own text file, as its notes, separated by commas or new lines:
+Write each tune in its own text file, as its notes and rests, separated by commas or new lines:
 
 ```
 // Anything after two slashes is a comment.
-D3 quaver, C3 quaver, B2 crotchet,
+D3 quaver, C3 quaver, B2 crotchet, rest quaver,
 F#2 dotted crotchet, Bb2 quaver, G2 dotted minim
 ```
 
 A pitch is a letter, an optional `#` or `b`, and an octave, with middle C as C3. A duration is
-`breve`, `semibreve`, `dotted minim`, `minim`, `dotted crotchet`, `crotchet` or `quaver`. Then,
-from a clone of this package:
+`breve`, `semibreve`, `dotted minim`, `minim`, `dotted crotchet`, `crotchet` or `quaver`. A rest
+is `rest` and a duration: copy them from the sheet music, as they give the music room to breathe.
+
+Each tune's key is worked out from its notes, so you needn't know it. If the tool gets one wrong, a
+line such as `key: D` or `key: E minor` in the tune's file corrects it. Then, from a clone of this
+package:
 
 ```sh
 swift run performance-patterns -o NotePatterns.json ~/Private/Tunes/*.txt
 ```
 
-The tool prints how well the patterns hide the tunes, naming none of them:
+The tool prints how well the patterns hide the tunes, the keys it found, and how far melodies
+composed from the patterns stay from the tunes, naming none of them:
 
 ```
-Patterns 3 wide from 2 tunes, allowing runs of up to 7 notes to be rebuilt.
+Patterns 3 wide from 3 tunes, allowing runs of up to 7 notes to be rebuilt.
   Intervals: longest run 13 → 7 notes, 4 patterns dropped
   Durations: longest run 6 → 6 notes, 0 patterns dropped
+  2 bright (major-like) tunes: D major ×1, G major ×1
+  1 dark (minor-like) tune: A minor ×1
+  Each performance plays in one mood, chosen in proportion to its tunes.
+  Novelty: of 200 melodies composed, the most notes in a row any shares with a tune is 6, against a limit of 7.
 ```
 
-The options are `--width` (3 by default), `--max-run` (2 × width + 1 by default) and
-`--operations`, which keeps only some of `union`, `intersection` and `symmetricDifference`. Run
-`swift run performance-patterns --help` for details.
+The options are `--width` (3 by default), `--max-run` (2 × width + 1 by default),
+`--operations`, which keeps only some of `union`, `intersection` and `symmetricDifference`, and
+`--no-style`, which leaves out the tunes' style. Run `swift run performance-patterns --help` for
+details.
+
+### The tunes' style
+
+Besides the patterns, the tool keeps the tunes' style: tendencies they share, which keep the
+melodies in key, calm and coherent behind a recitation. It measures each tune from its own home
+note, so tunes in different keys add up, and counts every tune equally:
+
+- which notes of the scale the tunes use, and which tends to follow which
+- how often they turn back after a jump, which makes the melodies move smoothly
+- where in their range they spend their time
+- where they pause: at their rests, or in tunes without rests, on their longest notes
+- how often they repeat a motif of their own
+
+Bright (major-like) and dark (minor-like) tunes are kept apart, as blending them sounds muddled.
+A composer picks one mood, and a home note, the first time it composes, so every instrument that
+shares a note selection plays in the same key.
+
+Patterns with a style are written in version 2 of the format. **Update your app's PerformanceKit
+package before you replace its `NotePatterns` asset**: older versions of the kit can't read version
+2. Patterns made with `--no-style` are written in version 1, which every version reads, and
+version 1 patterns keep composing as they always have.
 
 To add the patterns to your app, choose **+ › New Data Set** in its asset catalog, name the set
 `NotePatterns`, and drag `NotePatterns.json` into it. Then load them with
@@ -151,6 +182,10 @@ from, and coarsens how often each pattern occurs to 1, 2 or 3. Then, while any s
 longer than `--max-run` notes could still be rebuilt for certain from the overlapping patterns, it
 drops a rare pattern from the middle of that stretch. If it can't do that without leaving nothing
 to compose from, it writes nothing.
+
+The style holds only tendencies pooled across the tunes and rounded, such as which note tends to
+follow which, never an order of notes. As a check, the tool composes 200 melodies as an app would,
+and warns if any shares more than `--max-run` notes in a row with a tune.
 
 This makes rebuilding a tune uncertain, not impossible: the patterns still carry each tune's
 characteristic steps and rhythms, which is what the music is made from. A tune is hidden better

@@ -96,6 +96,18 @@ struct SoundBankTests {
         await soundBank.stopEngine()
     }
 
+    /// A rest takes its time, as a note does, without sounding.
+    @Test func testPlayRest() async throws {
+        let soundBank = try SoundBank()
+        let cycle = Cycle(elements: [Note.rest(.quaver, at: .a2)])
+        let clock = ContinuousClock()
+        let start = clock.now
+        let played = try await soundBank.play(notes: cycle, duration: NoteDuration.quaver.duration, instrument: .viola)
+        #expect(played.count == 1)
+        #expect(clock.now - start >= NoteDuration.quaver.duration)
+        await soundBank.stopEngine()
+    }
+
     @Test func testLoadInstrumentsSeparately() async throws {
         try await soundBank.loadInstrument(.violin)
         try await soundBank.loadInstrument(.cello)

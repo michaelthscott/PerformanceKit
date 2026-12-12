@@ -179,6 +179,18 @@ struct DeclamationTests {
         #expect(Declamation.baseline(for: []) == nil)
     }
 
+    /// Rests are silent, so they don't pull the speech towards the pitch they keep.
+    @Test func testBaselineIgnoresRests() {
+        let event = Event(instrument: Instrument(program: .viola),
+                          notes: Cycle(elements: [Note(value: .e3, duration: .crotchet),
+                                                  .rest(.crotchet, at: .a2), .rest(.crotchet, at: .a2),
+                                                  Note(value: .a2, duration: .crotchet)]),
+                          stretches: [])
+        #expect(Declamation.baseline(for: [event]) == .a2)
+        let silent = Event(instrument: Instrument(program: .viola), notes: Cycle(elements: [.rest(.crotchet, at: .c3)]), stretches: [])
+        #expect(Declamation.baseline(for: [silent]) == nil)
+    }
+
     @Test func testTakesTheLowestNoteWhenNotesTie() {
         let event = Event(instrument: Instrument(program: .viola),
                           notes: Cycle(elements: [Note(value: .e3, duration: .crotchet), Note(value: .a2, duration: .crotchet)]),
