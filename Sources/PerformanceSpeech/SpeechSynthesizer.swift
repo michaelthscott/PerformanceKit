@@ -8,6 +8,7 @@
 import Foundation
 import AVFoundation
 import os
+import Synchronization
 
 private let logger = Logger(subsystem: "PerformanceKit", category: "SpeechSynthesizer")
 
@@ -51,6 +52,9 @@ public final class SpeechSynthesizer: SpeechSynthesizing {
 
     /// The synthesizer for each voice that has spoken, by the voice's identifier.
     private var synthesizers: [String: AVSpeechSynthesizer] = [:]
+    /// Ends each utterance's buffers when its synthesizer finishes or cancels it. Every synthesizer
+    /// shares it as their delegate, which they hold weakly.
+    private let utteranceEnds = UtteranceEnds()
     /// The player for each voice that has spoken, by the voice's identifier.
     private var players: [String: AVAudioPlayerNode] = [:]
     /// Each player's stop still under way, by the voice's identifier. The voice's next utterance
@@ -92,6 +96,7 @@ public final class SpeechSynthesizer: SpeechSynthesizing {
             return synthesizer
         }
         let synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = utteranceEnds
         synthesizers[voice.identifier] = synthesizer
         return synthesizer
     }
@@ -161,8 +166,11 @@ public final class SpeechSynthesizer: SpeechSynthesizing {
         let (buffers, continuation) = AsyncStream.makeStream(of: SpeechBuffer.self)
         let recitation = Recitation(synthesizer: synthesizer, voiceID: voice.identifier, pan: pan, volume: volume, buffers: continuation)
         current = recitation
+        // The synthesizer tells its delegate when the utterance ends, after its last buffer.
+        // On the 27.3 releases, at least, that's the only sign: no empty buffer follows the last.
+        utteranceEnds.watch(utterance, ending: continuation)
         // The buffers arrive off the main actor, so the callback mustn't be isolated to it. A buffer
-        // without any audio marks the end of the utterance.
+        // without any audio, which earlier releases send, also marks the end of the utterance.
         synthesizer.write(utterance) { @Sendable buffer in
             guard let buffer = buffer as? AVAudioPCMBuffer, buffer.frameLength > 0 else {
                 continuation.finish()
@@ -348,6 +356,31 @@ private final class Recitation {
         self.pan = pan
         self.volume = volume
         self.buffers = buffers
+    }
+}
+
+/// Ends each utterance's buffers when its synthesizer finishes or cancels it, as the synthesizer's delegate.
+///
+/// The synthesizer calls it off the main actor, so the utterances being watched are kept behind a lock.
+/// An utterance that isn't watched, such as a warm-up, is ignored.
+private final class UtteranceEnds: NSObject, AVSpeechSynthesizerDelegate, Sendable {
+    private let watched = Mutex<[ObjectIdentifier: AsyncStream<SpeechBuffer>.Continuation]>([:])
+
+    /// Finishes the buffers once the utterance ends.
+    func watch(_ utterance: AVSpeechUtterance, ending buffers: AsyncStream<SpeechBuffer>.Continuation) {
+        watched.withLock { $0[ObjectIdentifier(utterance)] = buffers }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        end(utterance)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        end(utterance)
+    }
+
+    private func end(_ utterance: AVSpeechUtterance) {
+        watched.withLock { $0.removeValue(forKey: ObjectIdentifier(utterance)) }?.finish()
     }
 }
 
